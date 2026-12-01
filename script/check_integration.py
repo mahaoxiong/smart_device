@@ -18,6 +18,7 @@ import ast
 import importlib.util
 import json
 import py_compile
+import struct
 import sys
 from pathlib import Path
 from typing import Any
@@ -114,7 +115,7 @@ def check_json() -> list[Path]:
 
 
 def check_manifest() -> dict[str, Any]:
-    """4. manifest 必填字段（HACS integration 要求）。"""
+    """4. manifest 必填字段与键顺序（hassfest 要求）。"""
     manifest: dict[str, Any] = json.loads(
         (BASE / "manifest.json").read_text(encoding="utf-8")
     )
@@ -134,6 +135,14 @@ def check_manifest() -> dict[str, Any]:
         errors.append("[manifest] codeowners 为空，HACS 会判定无效")
     if manifest.get("domain") != BASE.name:
         errors.append("[manifest] domain 与目录名不一致")
+
+    # hassfest: 前两个键必须是 domain、name，其余按字母序。
+    keys = list(manifest)
+    if keys[:2] != ["domain", "name"]:
+        errors.append(f"[manifest] 前两个键必须是 domain、name，当前 {keys[:2]}")
+    rest = keys[2:]
+    if rest != sorted(rest):
+        errors.append(f"[manifest] 键顺序需按字母序，当前 {rest}")
     return manifest
 
 
@@ -142,8 +151,17 @@ def check_assets() -> None:
     icon = BASE / "brand" / "icon.png"
     if not icon.exists():
         errors.append("[brand] 缺少 brand/icon.png")
-    elif icon.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+        return
+
+    raw = icon.read_bytes()
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
         errors.append("[brand] brand/icon.png 不是合法 PNG")
+        return
+
+    # hassfest 要求品牌图标为 256x256；直接读 IHDR，避免依赖 Pillow。
+    width, height = struct.unpack(">II", raw[16:24])
+    if (width, height) != (256, 256):
+        errors.append(f"[brand] brand/icon.png 必须是 256x256，当前 {width}x{height}")
 
     if not (ROOT / "LICENSE").exists():
         errors.append("[license] 缺少 LICENSE")

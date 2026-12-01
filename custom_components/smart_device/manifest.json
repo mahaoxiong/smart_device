@@ -1,12 +1,12 @@
 {
   "domain": "smart_device",
   "name": "闪优物联",
-  "version": "1.2.0",
-  "documentation": "https://github.com/mahaoxiong/smart_device",
-  "issue_tracker": "https://github.com/mahaoxiong/smart_device/issues",
   "codeowners": ["@mahaoxiong"],
   "config_flow": true,
-  "iot_class": "cloud_polling",
+  "documentation": "https://github.com/mahaoxiong/smart_device",
   "integration_type": "device",
-  "loggers": ["custom_components.smart_device"]
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/mahaoxiong/smart_device/issues",
+  "loggers": ["custom_components.smart_device"],
+  "version": "1.2.1"
 }
