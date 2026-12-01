@@ -29,7 +29,12 @@ DEFAULT_TIMEOUT: Final = 10
 # 开关操作后的状态确认
 STATE_CHECK_RETRIES: Final = 5
 STATE_CHECK_DELAY: Final = 3
-STATE_CHECK_TIMEOUT: Final = 30
+
+# 单次确认的最坏耗时 = 等待间隔 + 单次请求超时。外层超时必须覆盖全部尝试，
+# 否则后几次确认会被提前砍断，重试次数形同虚设。额外留 5 秒给调度抖动。
+STATE_CHECK_TIMEOUT: Final = (
+    STATE_CHECK_RETRIES * (STATE_CHECK_DELAY + DEFAULT_TIMEOUT) + 5
+)
 
 # API 重试
 MAX_RETRY_COUNT: Final = 3

@@ -64,6 +64,9 @@ class SmartDeviceSwitch(SmartDeviceEntity, SwitchEntity):
         """初始化开关。"""
         super().__init__(coordinator, device_id, device_name)
         self._attr_unique_id = f"{DOMAIN}_{device_id}_switch"
+        # 后台状态确认任务。同一时刻只保留最新一个，避免连点时多个任务
+        # 各自写入状态、互相覆盖。
+        self._verify_task: asyncio.Task[None] | None = None
 
     @property
     def is_on(self) -> bool | None:
@@ -77,6 +80,21 @@ class SmartDeviceSwitch(SmartDeviceEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """关机。"""
         await self._async_control(False)
+
+    async def async_will_remove_from_hass(self) -> None:
+        """实体移除时取消仍在跑的状态确认任务。
+
+        否则集成卸载或重载后，任务仍会继续访问已失效的 coordinator。
+        """
+        self._cancel_verify_task()
+        await super().async_will_remove_from_hass()
+
+    def _cancel_verify_task(self) -> None:
+        """取消尚未结束的状态确认任务。"""
+        task = self._verify_task
+        if task is not None and not task.done():
+            task.cancel()
+        self._verify_task = None
 
     async def _async_control(self, turn_on: bool) -> None:
         """下发指令并做乐观更新。
@@ -97,7 +115,11 @@ class SmartDeviceSwitch(SmartDeviceEntity, SwitchEntity):
 
         _LOGGER.debug("%s指令已下发: %s", action, self._device_id)
         self.coordinator.apply_optimistic_state(turn_on)
-        self.hass.async_create_task(
+
+        # 上一轮确认可能还在等下一次轮询，先取消再起新的，保证只有最新指令
+        # 的状态会被写回。
+        self._cancel_verify_task()
+        self._verify_task = self.hass.async_create_background_task(
             self._async_verify_state(turn_on),
             f"smart_device_verify_{self._device_id}",
         )
@@ -142,6 +164,11 @@ class SmartDeviceSwitch(SmartDeviceEntity, SwitchEntity):
         except Exception:  # noqa: BLE001 - 后台任务异常不应冒泡
             _LOGGER.exception("设备 %s 状态确认任务异常", self._device_id)
             return
+        finally:
+            # 结束时清掉自身引用；被取消时异常会继续向上传播，因此不会走到
+            # 下面的刷新，避免取消旧任务反而触发一轮多余请求。
+            if self._verify_task is asyncio.current_task():
+                self._verify_task = None
 
         try:
             await self.coordinator.async_request_refresh()

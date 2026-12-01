@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 import aiohttp
@@ -181,11 +182,19 @@ class SmartDeviceAPI:
     async def _async_call_api(
         self,
         url: str,
-        payload: dict[str, Any],
+        payload: dict[str, Any] | Callable[[], dict[str, Any]],
         *,
         retry: int = 0,
     ) -> dict[str, Any]:
-        """发起一次 POST 请求，并在会话过期时自动重登重试。"""
+        """发起一次 POST 请求，并在会话过期时自动重登重试。
+
+        Args:
+            url: 目标端点。
+            payload: 请求体。传 dict 时整轮重试复用同一份；传无参可调用对象
+                时每次尝试都会重新求值。请求体里携带会话信息的接口必须用后者，
+                否则重登后仍会带着旧会话反复失败。
+            retry: 已尝试次数，由内部递归维护。
+        """
         if retry >= MAX_RETRY_COUNT:
             raise CannotConnect(f"请求重试 {retry} 次后仍然失败")
 
@@ -195,11 +204,12 @@ class SmartDeviceAPI:
             "Content-Type": "application/json",
             "Cookie": f"BpeSessionId={stale_session_id}",
         }
+        body = payload() if callable(payload) else payload
 
         try:
             async with asyncio.timeout(DEFAULT_TIMEOUT):
                 async with self._session.post(
-                    url, json=payload, headers=headers
+                    url, json=body, headers=headers
                 ) as resp:
                     resp.raise_for_status()
                     data = await resp.json(content_type=None)
@@ -229,10 +239,13 @@ class SmartDeviceAPI:
     # 业务接口
     # ------------------------------------------------------------------
 
-    async def async_get_devices(self) -> list[dict[str, Any]]:
-        """获取账号下的设备列表。"""
-        await self.async_ensure_login()
-        payload = {
+    def _devices_payload(self) -> dict[str, Any]:
+        """构造设备列表请求体。
+
+        会话 ID 参与请求体，因此必须以工厂形式传给 ``_async_call_api``：
+        会话过期重登后需要重新取 ``bpe_session_id``，否则重试仍带旧会话。
+        """
+        return {
             "appId": self._app_id,
             "endpointOS": "",
             "clientVersion": "",
@@ -241,7 +254,9 @@ class SmartDeviceAPI:
             "locale": "",
         }
 
-        data = await self._async_call_api(API_DEVICES_URL, payload)
+    async def async_get_devices(self) -> list[dict[str, Any]]:
+        """获取账号下的设备列表。"""
+        data = await self._async_call_api(API_DEVICES_URL, self._devices_payload)
 
         raw = (data.get("data") or {}).get("mcuinfos")
         if not raw:

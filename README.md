@@ -86,6 +86,21 @@ custom_components/smart_device/
 └── translations/
 ```
 
+仓库根目录另有：
+
+| 路径 | 用途 |
+|---|---|
+| `script/check_integration.py` | 静态自检：语法、相对导入、JSON、manifest、翻译键、常量自洽、历史残留 |
+| `.github/workflows/validate.yml` | CI：hassfest + HACS 校验 + 静态自检 |
+
+## 开发
+
+提交前本地跑一遍自检（不需要安装 Home Assistant）：
+
+```bash
+python script/check_integration.py
+```
+
 ## 许可证
 
 本项目基于 [MIT 许可证](LICENSE) 发布。
