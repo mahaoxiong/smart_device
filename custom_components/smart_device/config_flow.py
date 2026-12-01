@@ -1,7 +1,8 @@
 """配置流程。
 
-登录、设备选择与重新认证都在这里完成。API 实例复用 Home Assistant 的共享
-aiohttp 会话，因此流程结束后不会遗留未关闭的连接池。
+登录与重新认证都在这里完成。登录成功后不再选择单个设备——一个条目接管
+该账号下的全部设备。API 实例复用 Home Assistant 的共享 aiohttp 会话，
+因此流程结束后不会遗留未关闭的连接池。
 """
 
 from __future__ import annotations
@@ -14,12 +15,7 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import (
-    CONF_DEVICE_ID,
-    CONF_NAME,
-    CONF_PASSWORD,
-    CONF_USERNAME,
-)
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import CannotConnect, InvalidAuth, SmartDeviceAPI
@@ -54,18 +50,12 @@ def normalize_phone(raw: str) -> str:
 class SmartDeviceConfigFlow(ConfigFlow, domain=DOMAIN):
     """闪优物联配置流程。"""
 
-    VERSION = 1
-
-    def __init__(self) -> None:
-        """初始化配置流程。"""
-        self._api: SmartDeviceAPI | None = None
-        self._devices: list[dict[str, Any]] = []
-        self._credentials: dict[str, str] = {}
+    VERSION = 2
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """账号登录。"""
+        """账号登录。成功后接管该账号下的全部设备。"""
         errors: dict[str, str] = {}
 
         if user_input is not None:
@@ -94,13 +84,22 @@ class SmartDeviceConfigFlow(ConfigFlow, domain=DOMAIN):
                     if not devices:
                         return self.async_abort(reason="no_devices")
 
-                    self._api = api
-                    self._devices = devices
-                    self._credentials = {
-                        CONF_USERNAME: phone,
-                        CONF_PASSWORD: user_input[CONF_PASSWORD],
-                    }
-                    return await self.async_step_select_device()
+                    await self.async_set_unique_id(phone)
+                    self._abort_if_unique_id_configured()
+
+                    # 迁移过来的旧条目可能保留了设备级 unique_id，
+                    # 这里再按账号比对一次，避免同一账号重复添加。
+                    for existing in self._async_current_entries():
+                        if existing.data.get(CONF_USERNAME) == phone:
+                            return self.async_abort(reason="already_configured")
+
+                    return self.async_create_entry(
+                        title=phone,
+                        data={
+                            CONF_USERNAME: phone,
+                            CONF_PASSWORD: user_input[CONF_PASSWORD],
+                        },
+                    )
 
         return self.async_show_form(
             step_id="user",
@@ -111,63 +110,6 @@ class SmartDeviceConfigFlow(ConfigFlow, domain=DOMAIN):
                         default=(user_input or {}).get(CONF_USERNAME, ""),
                     ): str,
                     vol.Required(CONF_PASSWORD): str,
-                }
-            ),
-            errors=errors,
-        )
-
-    async def async_step_select_device(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """选择要接入的设备。"""
-        if self._api is None:
-            # 流程被重建（例如浏览器刷新），重新走登录。
-            return await self.async_step_user()
-
-        errors: dict[str, str] = {}
-        options = {
-            device["mcuid"]: f"{device.get('mcuname') or device['mcuid']} ({device['mcuid']})"
-            for device in self._devices
-            if device.get("mcuid")
-        }
-
-        if user_input is not None:
-            device_id = user_input[CONF_DEVICE_ID]
-
-            await self.async_set_unique_id(device_id)
-            self._abort_if_unique_id_configured()
-
-            try:
-                status = await self._api.async_get_device_status(device_id)
-            except CannotConnect:
-                errors["base"] = "cannot_connect"
-            else:
-                if status is None:
-                    errors["base"] = "device_offline"
-                else:
-                    name = next(
-                        (
-                            device.get("mcuname")
-                            for device in self._devices
-                            if device.get("mcuid") == device_id
-                        ),
-                        None,
-                    ) or device_id
-
-                    return self.async_create_entry(
-                        title=name,
-                        data={
-                            **self._credentials,
-                            CONF_NAME: name,
-                            CONF_DEVICE_ID: device_id,
-                        },
-                    )
-
-        return self.async_show_form(
-            step_id="select_device",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_DEVICE_ID): vol.In(options),
                 }
             ),
             errors=errors,

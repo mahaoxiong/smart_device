@@ -9,6 +9,8 @@ from typing import Final
 DOMAIN: Final = "smart_device"
 MANUFACTURER: Final = "闪优物联"
 MODEL: Final = "Smart Switch"
+# 账号级设备的型号，各设备通过 via_device 挂在它下面
+MODEL_ACCOUNT: Final = "账号"
 
 # ---------------------------------------------------------------------------
 # 云端端点

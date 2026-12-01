@@ -45,6 +45,7 @@ class SmartDeviceCoordinator(DataUpdateCoordinator[bool]):
         )
         self.api = api
         self.device_id = device_id
+        self.device_name = name
         self.last_success_time: datetime | None = None
 
     async def _async_update_data(self) -> bool:

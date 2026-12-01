@@ -3,17 +3,10 @@
     "step": {
       "user": {
         "title": "闪优物联账号",
-        "description": "请输入闪优物联 App 中注册的手机号。",
+        "description": "请输入闪优物联 App 中注册的手机号。登录后会自动接入该账号下的全部设备。",
         "data": {
           "username": "手机号",
           "password": "密码"
-        }
-      },
-      "select_device": {
-        "title": "选择设备",
-        "description": "选择要接入 Home Assistant 的设备。",
-        "data": {
-          "device_id": "设备"
         }
       },
       "reauth_confirm": {
@@ -29,8 +22,7 @@
       "cannot_connect": "无法连接闪优物联云端。",
       "invalid_auth": "手机号或密码不正确。",
       "invalid_phone": "请输入 11 位手机号。",
-      "unknown": "发生未知错误，请查看日志。",
-      "device_offline": "设备当前离线。"
+      "unknown": "发生未知错误，请查看日志。"
     },
     "abort": {
       "already_configured": "该设备已配置。",

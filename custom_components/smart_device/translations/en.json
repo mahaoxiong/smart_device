@@ -3,17 +3,10 @@
     "step": {
       "user": {
         "title": "Smyoo account",
-        "description": "Sign in with the phone number registered in the Smyoo app.",
+        "description": "Sign in with the phone number registered in the Smyoo app. Every device on the account will be added.",
         "data": {
           "username": "Phone number",
           "password": "Password"
-        }
-      },
-      "select_device": {
-        "title": "Select device",
-        "description": "Choose the device to add to Home Assistant.",
-        "data": {
-          "device_id": "Device"
         }
       },
       "reauth_confirm": {
@@ -29,8 +22,7 @@
       "cannot_connect": "Failed to reach the Smyoo cloud.",
       "invalid_auth": "Invalid phone number or password.",
       "invalid_phone": "Enter a valid 11-digit phone number.",
-      "unknown": "Unexpected error, check the logs.",
-      "device_offline": "The device is offline."
+      "unknown": "Unexpected error, check the logs."
     },
     "abort": {
       "already_configured": "This device is already configured.",

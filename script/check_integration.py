@@ -166,7 +166,11 @@ def check_translations(strings: dict[str, Any]) -> None:
 
 
 def check_sensor_keys(strings: dict[str, Any]) -> None:
-    """7. 传感器的 translation_key 是否有对应实体翻译。"""
+    """7. 传感器的 translation_key 是否有对应实体翻译。
+
+    两种写法都要认：``SmartDeviceSensorDescription(translation_key=...)``
+    与实体类上的 ``_attr_translation_key = "..."``。
+    """
     tree = ast.parse((BASE / "sensor.py").read_text(encoding="utf-8"))
     sensor_keys: set[str] = set()
     for node in ast.walk(tree):
@@ -177,6 +181,16 @@ def check_sensor_keys(strings: dict[str, Any]) -> None:
             for kw in node.keywords:
                 if kw.arg == "translation_key" and isinstance(kw.value, ast.Constant):
                     sensor_keys.add(kw.value.value)
+        elif (
+            isinstance(node, ast.Assign)
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+            and any(
+                isinstance(target, ast.Name) and target.id == "_attr_translation_key"
+                for target in node.targets
+            )
+        ):
+            sensor_keys.add(node.value.value)
 
     declared = set(strings.get("entity", {}).get("sensor", {}))
     if sensor_keys - declared:

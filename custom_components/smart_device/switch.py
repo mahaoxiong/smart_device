@@ -8,7 +8,6 @@ from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -36,16 +35,16 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """设置开关实体。"""
+    """为账号下的每个设备建一个开关实体。"""
     runtime: SmartDeviceRuntimeData = entry.runtime_data
     async_add_entities(
-        [
-            SmartDeviceSwitch(
-                coordinator=runtime.coordinator,
-                device_id=entry.data[CONF_DEVICE_ID],
-                device_name=entry.title,
-            )
-        ]
+        SmartDeviceSwitch(
+            coordinator=coordinator,
+            device_id=device_id,
+            device_name=coordinator.device_name,
+            account_id=runtime.account_id,
+        )
+        for device_id, coordinator in runtime.coordinators.items()
     )
 
 
@@ -60,9 +59,10 @@ class SmartDeviceSwitch(SmartDeviceEntity, SwitchEntity):
         coordinator: SmartDeviceCoordinator,
         device_id: str,
         device_name: str,
+        account_id: str,
     ) -> None:
         """初始化开关。"""
-        super().__init__(coordinator, device_id, device_name)
+        super().__init__(coordinator, device_id, device_name, account_id)
         self._attr_unique_id = f"{DOMAIN}_{device_id}_switch"
         # 后台状态确认任务。同一时刻只保留最新一个，避免连点时多个任务
         # 各自写入状态、互相覆盖。
