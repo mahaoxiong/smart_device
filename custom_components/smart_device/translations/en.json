@@ -37,9 +37,6 @@
       },
       "device_id": {
         "name": "Device ID"
-      },
-      "last_update": {
-        "name": "Last update"
       }
     }
   }

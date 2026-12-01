@@ -37,9 +37,6 @@
       },
       "device_id": {
         "name": "设备 ID"
-      },
-      "last_update": {
-        "name": "最后更新"
       }
     }
   }

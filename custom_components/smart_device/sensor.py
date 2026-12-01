@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from homeassistant.components.sensor import (
-    SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
 )
@@ -41,8 +40,6 @@ class SmartDeviceSensorDescription(SensorEntityDescription):
 
     value_fn: Callable[[SmartDeviceCoordinator], str | datetime | None]
     always_available: bool = False
-    # 每轮轮询都会变值的实体默认关闭，避免把活动日志刷满。
-    enabled_by_default: bool = True
 
 
 DEVICE_SENSORS: tuple[SmartDeviceSensorDescription, ...] = (
@@ -53,15 +50,6 @@ DEVICE_SENSORS: tuple[SmartDeviceSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         always_available=True,
         value_fn=lambda coordinator: coordinator.device_id,
-    ),
-    SmartDeviceSensorDescription(
-        key="last_update",
-        translation_key="last_update",
-        device_class=SensorDeviceClass.TIMESTAMP,
-        entity_category=EntityCategory.DIAGNOSTIC,
-        # 值就是上一次轮询时间，每轮必变。默认关闭，需要排障时再手动启用。
-        enabled_by_default=False,
-        value_fn=lambda coordinator: coordinator.last_success_time,
     ),
 )
 
@@ -113,7 +101,6 @@ class SmartDeviceSensor(SmartDeviceEntity, SensorEntity):
         super().__init__(coordinator, device_id, device_name, account_id)
         self.entity_description = description
         self._attr_unique_id = f"{DOMAIN}_{device_id}_{description.key}"
-        self._attr_entity_registry_enabled_default = description.enabled_by_default
 
     @property
     def available(self) -> bool:

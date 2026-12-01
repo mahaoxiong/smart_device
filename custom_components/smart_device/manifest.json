@@ -8,5 +8,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/mahaoxiong/smart_device/issues",
   "loggers": ["custom_components.smart_device"],
-  "version": "1.2.2"
+  "version": "1.2.3"
 }

@@ -19,6 +19,7 @@ from homeassistant.exceptions import (
     ConfigEntryError,
     ConfigEntryNotReady,
 )
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import CannotConnect, InvalidAuth, SmartDeviceAPI
@@ -56,6 +57,21 @@ def _guard_duplicate_account(
         raise ConfigEntryError(
             "该账号已由另一个配置条目管理，请删除这个重复条目"
         )
+
+
+def _async_remove_legacy_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """清理已下线的实体，避免在实体列表里留下永久不可用的孤儿。
+
+    1.2.2 之前「最后更新」被做成了时间戳传感器，取值就是上一次轮询时间，
+    每轮必变，会持续往活动日志里写记录。该信息现已改由诊断信息提供。
+    """
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.domain != "sensor":
+            continue
+        if (entity.unique_id or "").endswith("_last_update"):
+            _LOGGER.debug("移除已下线的实体 %s", entity.entity_id)
+            registry.async_remove(entity.entity_id)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -145,6 +161,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # 凭据或配置变更后重新加载，否则集成实例仍持有旧的密码。
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
+
+    _async_remove_legacy_entities(hass, entry)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
